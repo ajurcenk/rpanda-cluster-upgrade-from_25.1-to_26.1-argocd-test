@@ -1,0 +1,55 @@
+# Phase 2 — Operator upgrade 25.1.x → 25.3.4
+#
+# Upgrades the redpanda-operator Application from 25.1.x to 25.3.4.
+# Chart name (`operator`) is unchanged — plain helm upgrade.
+#
+# Changes vs. Phase 0a:
+#   - targetRevision: 25.1.x  →  25.3.4
+#
+# No broker restart in this phase — operator upgrade only.
+# Brokers remain at v25.2.1 (set in Phase 1).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: redpanda-operator
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: panda
+  source:
+    repoURL: https://charts.redpanda.com
+    chart: operator
+    targetRevision: 25.3.4
+    helm:
+      releaseName: redpanda-controller
+      values: |
+        crds:
+          enabled: true
+        monitoring:
+          enabled: true
+        resources:
+          requests: { cpu: 100m, memory: 128Mi }
+          limits:   { cpu: 1,    memory: 512Mi }
+  syncPolicy:
+    automated:
+      prune: false        # OFF for the upgrade window
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+      - RespectIgnoreDifferences=true
+      - PruneLast=true
+  ignoreDifferences:
+    - group: apiextensions.k8s.io
+      kind: CustomResourceDefinition
+      jsonPointers:
+        - /metadata/annotations
+    - group: ""
+      kind: Service
+      jsonPointers:
+        - /spec/clusterIP
+        - /spec/clusterIPs

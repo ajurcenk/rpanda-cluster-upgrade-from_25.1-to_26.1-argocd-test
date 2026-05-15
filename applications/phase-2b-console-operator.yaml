@@ -1,0 +1,46 @@
+# Phase 2b — Console blue/green: standalone v3 → operator-managed v3
+#
+# Slots in AFTER Phase 2 (operator 25.3.x) and BEFORE Phase 3 (broker restart).
+# The Console CRD (cluster.redpanda.com/v1alpha2 Console) is installed by the
+# Phase 2 operator chart's pre-install Job (crds.enabled: true).
+#
+# Three changes land in one git commit (must be atomic — splitting lets ArgoCD
+# and the operator briefly fight over Deployment ownership):
+#   1. manifests/console-cr.yaml         — Console CR; operator creates managed-v3 pod
+#   2. manifests/console-active-service.yaml — selector flipped to console-version: managed-v3
+#
+# After ArgoCD syncs and the managed-v3 pod is Ready, the standalone v3
+# resources are deleted in step-3-cleanup-standalone.sh.
+#
+# Prerequisite: Phase 2 (operator 25.3.x) complete.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: redpanda-cluster
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: panda
+  source:
+    repoURL: git://172.18.0.1/cluster-upgrade-from_25.1-to_26.1-test-argocd
+    targetRevision: main
+    path: manifests
+    directory:
+      include: '{redpanda-cluster-phase-1.yaml,console-cr.yaml,console-active-service.yaml}'
+  syncPolicy:
+    automated:
+      prune: false
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true
+      - RespectIgnoreDifferences=true
+  ignoreDifferences:
+    - group: cluster.redpanda.com
+      kind: Redpanda
+      jsonPointers:
+        - /status
+        - /spec/clusterSpec/statefulset/replicas

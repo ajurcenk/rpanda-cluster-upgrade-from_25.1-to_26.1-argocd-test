@@ -1,0 +1,39 @@
+# Redpanda CR — managed by the Redpanda Operator.
+# This is the single file that changes between phases:
+#   Phase 0b:  console.enabled: false (standalone v3 takes over)
+#   Phase 1:   clusterSpec.image.tag bumped to v25.2.x
+#   Phase 3:   clusterSpec.image.tag bumped to v25.3.x
+#   Phase 5:   clusterSpec.image.tag bumped to v26.1.x
+#
+# Baseline: operator v25.1.1, broker v25.1.9, chart embedded by operator.
+apiVersion: cluster.redpanda.com/v1alpha2
+kind: Redpanda
+metadata:
+  name: redpanda
+  namespace: panda
+spec:
+  chartRef:
+    chartName: redpanda
+    useFlux: false        # Flux removed in operator 25.x — required
+  clusterSpec:
+    image:
+      tag: v26.1.1        # broker version — bumped in Phase 1, 3, 5
+    tls:
+      enabled: false
+    external:
+      domain: testzone.local
+    monitoring:
+      enabled: false
+    statefulset:
+      initContainers:
+        setDataDirOwnership:
+          enabled: false
+      budget:
+        maxUnavailable: 1 # one broker at a time during rolling restarts
+    console:
+      enabled: false      # standalone v3 manages console; operator-embedded console disabled
+      config:
+        kafka:
+          sasl:
+            enabled: false
+            impersonateUser: false

@@ -1,0 +1,56 @@
+# Phase 0b — Redpanda chart 5.10.x → embedded 25.1.x + Console v2 → v3 blue/green.
+#
+# Uses a dedicated manifest (redpanda-cluster-phase-0b.yaml):
+#   1. console.enabled: true  → false  (operator GCs v2; standalone v3 takes over)
+#   2. useFlux: false         — operator 25.x renders chart directly, no HelmRelease
+#
+# Also picks up console manifests via include glob:
+#   - manifests/console-v3-standalone.yaml   — Console v3 Deployment + Service + ConfigMap
+#   - manifests/console-active-service.yaml  — active Service selector → console-version:v3
+#
+# Prerequisites (run BEFORE syncing this Application):
+#   step-1: console-v3-standalone.yaml deployed and healthy
+#   step-2: console-active-service.yaml applied (selector flipped to v3)
+#
+# Side effect: chart-shape change (5.10 → embedded 25.1) triggers an
+# incidental rolling broker restart. With budget.maxUnavailable=1 this
+# is ordinal-by-ordinal and clean.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: redpanda-cluster
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: git://172.18.0.1/cluster-upgrade-from_25.1-to_26.1-test-argocd
+    targetRevision: main
+    path: manifests
+    directory:
+      recurse: false
+      include: '{redpanda-cluster-phase-0b.yaml,console-*.yaml}'
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: panda
+  syncPolicy:
+    automated:
+      prune: false          # OFF for the upgrade window
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=false
+      - ServerSideApply=true
+      - RespectIgnoreDifferences=true
+      - PruneLast=true
+  ignoreDifferences:
+    - group: cluster.redpanda.com
+      kind: Redpanda
+      jsonPointers:
+        - /status
+        - /spec/clusterSpec/statefulset/replicas
+    - group: ""
+      kind: Service
+      jsonPointers:
+        - /spec/clusterIP
+        - /spec/clusterIPs

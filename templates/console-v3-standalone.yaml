@@ -1,0 +1,96 @@
+# Phase 0b — Standalone Console v3 ConfigMap + Deployment + Service.
+#
+# Deployed BEFORE the chart is bumped (step 1 of the blue/green cutover).
+# Runs alongside the operator-managed Console v2 until the active Service
+# selector is flipped. Remains in place through Phase 2b, at which point
+# it is replaced by the operator-managed Console CR.
+#
+# Adapted for local cluster: namespace=panda, TLS=false, SASL=false.
+# Endpoints use the standard redpanda Helm chart naming (releaseName=redpanda).
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: redpanda-console-v3
+  namespace: panda
+data:
+  config.yaml: |
+    metricsNamespace: console
+    serveFrontend: true
+    server:
+      gracefulShutdownTimeout: 30s
+      listenPort: 8080
+    kafka:
+      brokers:
+        - redpanda-0.redpanda.panda.svc.cluster.local:9093
+        - redpanda-1.redpanda.panda.svc.cluster.local:9093
+        - redpanda-2.redpanda.panda.svc.cluster.local:9093
+    schemaRegistry:
+      enabled: true
+      urls:
+        - http://redpanda.panda.svc.cluster.local:8081
+    redpanda:
+      adminApi:
+        enabled: true
+        urls:
+          - http://redpanda.panda.svc.cluster.local:9644
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redpanda-console-v3
+  namespace: panda
+  labels:
+    app.kubernetes.io/name: console
+    console-version: v3
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      console-version: v3
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: console
+        console-version: v3
+    spec:
+      containers:
+        - name: console
+          image: docker.redpanda.com/redpandadata/console:v3.7.0
+          args: [-config.filepath=/etc/console/config.yaml]
+          ports:
+            - name: http
+              containerPort: 8080
+          volumeMounts:
+            - name: cfg
+              mountPath: /etc/console
+          readinessProbe:
+            httpGet:
+              path: /admin/health
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /admin/health
+              port: 8080
+            initialDelaySeconds: 30
+            periodSeconds: 10
+      volumes:
+        - name: cfg
+          configMap:
+            name: redpanda-console-v3
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redpanda-console-v3
+  namespace: panda
+spec:
+  type: ClusterIP
+  selector:
+    console-version: v3
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080

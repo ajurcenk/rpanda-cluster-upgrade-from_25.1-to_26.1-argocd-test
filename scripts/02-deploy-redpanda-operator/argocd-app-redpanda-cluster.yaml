@@ -1,0 +1,41 @@
+# Deploys the Redpanda cluster baseline (v25.1.9) via the Redpanda CR.
+# Uses a dedicated manifest (redpanda-cluster-25.1.9.yaml) so that phase upgrades
+# to manifests/redpanda-cluster.yaml do not affect the initial deploy.
+#
+# Source: local git repo served via git daemon at 172.18.0.1:9418
+# Prerequisite: redpanda-operator ArgoCD Application must be Synced + Healthy.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: redpanda-cluster
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: git://172.18.0.1/cluster-upgrade-from_25.1-to_26.1-test-argocd
+    targetRevision: main
+    path: manifests
+    directory:
+      recurse: false
+      include: 'redpanda-cluster-25.1.9.yaml'   # baseline v25.1.9 — phase upgrades use redpanda-cluster.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: panda
+  syncPolicy:
+    syncOptions:
+      - CreateNamespace=false
+      - ServerSideApply=true
+      - RespectIgnoreDifferences=true
+  ignoreDifferences:
+    - group: cluster.redpanda.com
+      kind: Redpanda
+      jsonPointers:
+        - /status
+        - /spec/clusterSpec/statefulset/replicas
+    - group: ""
+      kind: Service
+      jsonPointers:
+        - /spec/clusterIP
+        - /spec/clusterIPs

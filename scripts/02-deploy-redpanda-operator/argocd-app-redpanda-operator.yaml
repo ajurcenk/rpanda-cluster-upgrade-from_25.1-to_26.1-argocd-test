@@ -1,0 +1,27 @@
+# Installs the Redpanda Operator via its Helm chart.
+# Mirrors: helm upgrade --install redpanda-controller redpanda/operator \
+#            --namespace panda --create-namespace --version v2.4.5 --wait
+#
+# Prerequisite: redpanda-operator-crds Application must be Healthy first.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: redpanda-operator
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://charts.redpanda.com
+    chart: operator
+    targetRevision: 2.4.5
+    helm:
+      releaseName: redpanda-controller
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: panda
+  syncPolicy:
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true

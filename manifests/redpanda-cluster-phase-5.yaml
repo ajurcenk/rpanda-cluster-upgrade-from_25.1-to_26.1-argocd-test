@@ -1,0 +1,35 @@
+# Redpanda CR — Phase 5 (broker upgrade v25.3.x → v26.1.1).
+# Operator is at 26.1.x; useFlux: false is required.
+# console.enabled: false — standalone v3 manages console from phase 0b onward.
+# This is the final broker rolling restart of the upgrade.
+apiVersion: cluster.redpanda.com/v1alpha2
+kind: Redpanda
+metadata:
+  name: redpanda
+  namespace: panda
+spec:
+  chartRef:
+    chartName: redpanda
+    useFlux: false
+  clusterSpec:
+    image:
+      tag: v26.1.1
+    tls:
+      enabled: false
+    external:
+      domain: testzone.local
+    monitoring:
+      enabled: false
+    statefulset:
+      initContainers:
+        setDataDirOwnership:
+          enabled: false
+      budget:
+        maxUnavailable: 1
+    console:
+      enabled: false
+      config:
+        kafka:
+          sasl:
+            enabled: false
+            impersonateUser: false

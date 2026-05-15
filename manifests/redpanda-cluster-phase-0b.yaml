@@ -1,0 +1,30 @@
+# Redpanda CR — Phase 0b (chart upgrade + console blue/green cutover).
+# Operator has been upgraded to 25.1.x in Phase 0a; useFlux: false is required.
+# Key change from baseline: console.enabled: false (standalone v3 takes over).
+# Phase upgrades (1, 3, 5) use manifests/redpanda-cluster.yaml.
+apiVersion: cluster.redpanda.com/v1alpha2
+kind: Redpanda
+metadata:
+  name: redpanda
+  namespace: panda
+spec:
+  chartRef:
+    chartName: redpanda
+    useFlux: false
+  clusterSpec:
+    image:
+      tag: v25.1.9
+    tls:
+      enabled: false
+    external:
+      domain: testzone.local
+    monitoring:
+      enabled: false
+    statefulset:
+      initContainers:
+        setDataDirOwnership:
+          enabled: false
+      budget:
+        maxUnavailable: 1
+    console:
+      enabled: false

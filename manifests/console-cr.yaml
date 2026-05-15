@@ -1,0 +1,41 @@
+# Console CR — operator-managed Console v3 (the upgrade's end-state).
+#
+# Applied at Phase 2b (docs/console-bluegreen-upgrade.md, Step 5), after
+# the operator is on 25.3.x+ and the Console CRD is installed by the
+# chart's pre-install Job. Once this CR is reconciled, the active Service
+# selector is flipped to `console-version: managed-v3` and the standalone
+# v3 resources are deleted.
+#
+# spec is ConsoleValues (PartialValues of the upstream console chart).
+# Anything not set falls through to chart defaults.
+# Namespace: panda. TLS: disabled. SASL: disabled.
+apiVersion: cluster.redpanda.com/v1alpha2
+kind: Console
+metadata:
+  name: redpanda-console
+  namespace: panda
+spec:
+  cluster:
+    clusterRef:
+      name: redpanda
+  replicaCount: 1
+  podLabels:
+    console-version: managed-v3
+  service:
+    type: ClusterIP
+    targetPort: 8080
+  config:
+    kafka:
+      brokers:
+        - redpanda-0.redpanda.panda.svc.cluster.local:9093
+        - redpanda-1.redpanda.panda.svc.cluster.local:9093
+        - redpanda-2.redpanda.panda.svc.cluster.local:9093
+    schemaRegistry:
+      enabled: true
+      urls:
+        - http://redpanda.panda.svc.cluster.local:8081
+    redpanda:
+      adminApi:
+        enabled: true
+        urls:
+          - http://redpanda.panda.svc.cluster.local:9644

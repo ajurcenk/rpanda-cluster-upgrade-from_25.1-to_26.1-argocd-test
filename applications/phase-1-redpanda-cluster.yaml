@@ -1,0 +1,49 @@
+# Phase 1 — Redpanda broker 25.1.9 → 25.2.x
+#
+# CR change in this phase (manifests/redpanda-cluster-phase-1.yaml):
+#   clusterSpec.image.tag: v25.1.9 → v25.2.1
+#
+# Applying this commit triggers a rolling broker restart (StatefulSet
+# walks ordinals top-down with the operator gating each step on
+# `rpk cluster health Healthy=true`). With pdb.maxUnavailable=1 and
+# replication-factor>=3 on every topic, OMB sees zero produce/consume failures.
+#
+# Prerequisites (run BEFORE syncing this Application):
+#   step-1: cluster healthy at v25.1.9
+#   step-2: CR backed up
+#
+# Operator must be at 25.1.x (Phase 0a complete) before applying this Application.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: redpanda-cluster
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: panda
+  source:
+    repoURL: git://172.18.0.1/cluster-upgrade-from_25.1-to_26.1-test-argocd
+    targetRevision: main
+    path: manifests
+    directory:
+      include: '{redpanda-cluster-phase-1.yaml,console-*.yaml}'
+  syncPolicy:
+    automated:
+      prune: false
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true
+      - RespectIgnoreDifferences=true
+  ignoreDifferences:
+    - group: cluster.redpanda.com
+      kind: Redpanda
+      jsonPointers:
+        - /status
+        - /spec/clusterSpec/statefulset/replicas
+    # Phase 0b's Flux-CR ignore block can be removed by Phase 1 — those
+    # CRs should be GC'd by now. If they're still present, finish the GC
+    # before applying this phase.

@@ -1,0 +1,37 @@
+# The "active" Console Service — what Ingress / clients point at.
+#
+# Selector flips WHOLESALE across the upgrade (use `kubectl apply`,
+# NOT `kubectl patch --type=merge` — merge leaves stale keys and orphans
+# the new pod from the Service).
+#
+# Three lifecycle states:
+#
+#   Pre-upgrade (operator-managed v2, chart 5.10.x):
+#     selector:
+#       app.kubernetes.io/instance: redpanda
+#       app.kubernetes.io/name: console
+#
+#   Phase 0b (standalone v3 — THIS FILE's current state):
+#     selector:
+#       console-version: managed-v3
+#
+#   Phase 2b (operator-managed v3, final end-state):
+#     selector:
+#       console-version: managed-v3
+#
+# To advance between states, edit the selector block and re-apply.
+apiVersion: v1
+kind: Service
+metadata:
+  name: redpanda-console-active
+  namespace: panda
+  annotations:
+    upgrade.redpanda.com/active: managed-v3
+spec:
+  type: ClusterIP
+  selector:
+    console-version: managed-v3               # Phase 0b: points at standalone v3
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080

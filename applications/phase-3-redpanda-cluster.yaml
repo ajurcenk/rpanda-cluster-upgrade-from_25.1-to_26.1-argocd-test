@@ -1,0 +1,45 @@
+# Phase 3 — Redpanda broker 25.2.x → 25.3.x
+#
+# Same shape as Phase 1. The customer's "Iceberg schema + topic
+# retention" breaking change does not apply (no Iceberg topics).
+#
+# CR change in this phase (manifests/redpanda-cluster-phase-3.yaml):
+#   clusterSpec.image.tag: v25.2.x → v25.3.5
+#
+# Prerequisites (run BEFORE syncing this Application):
+#   step-1: topics audited, no zero-value retention
+#   step-2: cluster healthy at v25.2.x
+#   step-3: CR backed up
+#
+# Operator must be at 25.3.x (Phase 2 complete) before applying this Application.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: redpanda-cluster
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: panda
+  source:
+    repoURL: git://172.18.0.1/cluster-upgrade-from_25.1-to_26.1-test-argocd
+    targetRevision: main
+    path: manifests
+    directory:
+      include: '{redpanda-cluster-phase-3.yaml,console-*.yaml}'
+  syncPolicy:
+    automated:
+      prune: false
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true
+      - RespectIgnoreDifferences=true
+  ignoreDifferences:
+    - group: cluster.redpanda.com
+      kind: Redpanda
+      jsonPointers:
+        - /status
+        - /spec/clusterSpec/statefulset/replicas

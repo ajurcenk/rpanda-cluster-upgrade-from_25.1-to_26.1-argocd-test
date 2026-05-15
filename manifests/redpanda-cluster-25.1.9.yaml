@@ -1,0 +1,29 @@
+# Redpanda CR — initial baseline for step 02.
+# Broker v25.1.9, operator v2.4.1, chart embedded by operator.
+# This file is used exclusively by step 02 (initial deploy).
+# Phase upgrades use manifests/redpanda-cluster.yaml.
+apiVersion: cluster.redpanda.com/v1alpha2
+kind: Redpanda
+metadata:
+  name: redpanda
+  namespace: panda
+spec:
+  chartRef:
+    chartVersion: 5.10.4
+  clusterSpec:
+    image:
+      tag: v25.1.9
+    tls:
+      enabled: false
+    external:
+      domain: testzone.local
+    monitoring:
+      enabled: false
+    statefulset:
+      initContainers:
+        setDataDirOwnership:
+          enabled: false
+      budget:
+        maxUnavailable: 1
+    console:
+      enabled: true
